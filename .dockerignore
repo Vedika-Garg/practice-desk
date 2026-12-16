@@ -8,6 +8,7 @@
 !frontend/index.html
 !backend/
 !backend/app/
+!backend/start.py
 !backend/app/**/*.py
 !backend/alembic/
 !backend/alembic/**/*.py

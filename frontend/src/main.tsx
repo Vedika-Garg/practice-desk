@@ -1,6 +1,7 @@
 import { useEffect, useState, FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
+import Desk from "./Desk";
 
 type Client = { id: string; name: string };
 type Firm = Client & { role: string };
@@ -275,6 +276,14 @@ function Practice({ firm }: { firm: Firm }) {
           )}
         </div>
       </section>
+      {current && (
+        <Desk
+          key={current.id}
+          root={path + "/clients/" + current.id}
+          name={current.name}
+          role={firm.role}
+        />
+      )}
       {manager && (
         <div className="grid md:grid-cols-5 gap-4">
           <section className="md:col-span-3">

@@ -74,6 +74,9 @@ async def conflict(request, exc):
 
 @app.middleware("http")
 async def protect(request: Request, call_next):
+    limit = 201 * 1024 * 1024 if request.url.path.endswith("/documents") else 65536
+    if int(request.headers.get("content-length", "0")) > limit:
+        return JSONResponse({"detail": "Request too large"}, status_code=413)
     if request.method not in ("GET", "HEAD", "OPTIONS"):
         if request.headers.get("x-desk") != "1":
             return JSONResponse(
@@ -89,7 +92,7 @@ async def protect(request: Request, call_next):
 
 @app.get("/health")
 def health(db: DB):
-    db.execute(text("SELECT 1 FROM memberships LIMIT 1"))
+    db.execute(text("SELECT 1 FROM documents LIMIT 1"))
     return {"status": "ok", "service": "Practice Desk"}
 
 
@@ -310,6 +313,9 @@ def assign(
     return {"assigned": request.method == "PUT"}
 
 
+from .search import router
+
+app.include_router(router)
 static = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 if static.is_dir():
     app.mount("/", StaticFiles(directory=static, html=True), name="frontend")

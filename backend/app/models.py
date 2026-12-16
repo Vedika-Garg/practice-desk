@@ -1,13 +1,14 @@
 from datetime import datetime
 from uuid import UUID, uuid4
+
 from sqlalchemy import (
     CheckConstraint,
+    DateTime,
     ForeignKey,
     ForeignKeyConstraint,
-    UniqueConstraint,
-    DateTime,
     Index,
     Text,
+    UniqueConstraint,
     text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -38,6 +39,7 @@ class Login(Entity):
 class Firm(Entity):
     __tablename__ = "firms"
     name: Mapped[str]
+    last_served: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Member(Entity):

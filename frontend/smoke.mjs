@@ -50,6 +50,38 @@ try {
   await staff.getByText("No accessible clients").waitFor({ state: "attached" });
   await staff.getByText("Sign out").click();
   await staff.getByText("Welcome back").waitFor();
+  if (process.env.SMOKE_FILE) {
+    owner.setDefaultTimeout(100000);
+    const picker = owner.locator("input[type=file]");
+    await owner.getByRole("checkbox").check();
+    await picker.setInputFiles(process.env.SMOKE_FILE);
+    await owner.getByText(/Demo interruption/).waitFor();
+    await owner.getByText("Inspect", { exact: true }).click();
+    await owner.getByRole("button", { name: "Rows" }).click();
+    assert.equal(await owner.locator("tbody tr").count(), 3);
+    const [download] = await Promise.all([
+      owner.waitForEvent("download"),
+      owner.getByText("Export JSON").click(),
+    ]);
+    assert.equal(await download.failure(), null);
+    await owner.getByText("Close", { exact: true }).click();
+    await picker.setInputFiles(process.env.SMOKE_FILE);
+    await owner.getByText(/Already uploaded/).waitFor();
+    for (const kind of ["miss", "hit"]) {
+      await owner.getByLabel("Question").fill("What is the total?");
+      await owner.getByRole("button", { name: "Ask", exact: true }).click();
+      await owner
+        .getByText("Cache " + kind, { exact: false })
+        .first()
+        .waitFor();
+    }
+    await owner.locator("article button").first().click();
+    await owner.getByTestId("highlight").waitFor();
+    await owner.getByText("Close", { exact: true }).click();
+    console.log(
+      "Automatic recovery, rows, export, duplicate, cache and citation passed",
+    );
+  }
   console.log(
     "Two-session signup, membership, isolation, revocation and logout passed",
   );
