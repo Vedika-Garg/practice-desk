@@ -1,0 +1,17 @@
+**
+!frontend/
+!frontend/src/
+!frontend/src/**
+!frontend/package*.json
+!frontend/vite.config.ts
+!frontend/tsconfig.json
+!frontend/index.html
+!backend/
+!backend/app/
+!backend/app/**/*.py
+!backend/alembic/
+!backend/alembic/**/*.py
+!backend/alembic.ini
+!backend/requirements*.txt
+!backend/tests/
+!backend/tests/**/*.py

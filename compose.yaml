@@ -1,0 +1,48 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a local database password in .env}
+      POSTGRES_DB: desk
+    volumes:
+      - deskdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U postgres -d desk"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  web:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/desk
+      COOKIE_SECURE: "false"
+    ports:
+      - "127.0.0.1:3000:3000"
+  testdb:
+    image: pgvector/pgvector:pg16
+    profiles: ["test"]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: desk_test
+    tmpfs: /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U postgres -d desk_test"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  tests:
+    build:
+      context: .
+      target: tests
+    profiles: ["test"]
+    depends_on:
+      testdb:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@testdb:5432/desk_test
+      TEST_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@testdb:5432/desk_test
+volumes:
+  deskdata:

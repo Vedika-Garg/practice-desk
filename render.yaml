@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: practice-desk
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: COOKIE_SECURE
+        value: "true"
