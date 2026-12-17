@@ -109,7 +109,7 @@ class ContextCache:
 cache = ContextCache()
 NOT_FOUND = "Not found in the indexed documents"
 STOP = set(
-    "a an the who which how when is was were does do did what of our for on in to and or by with it at this that please tell me from any about has have are all there where i my give show us can document indexed documents state listed says say stated".split()
+    "a an the who which how when is was were does do did what of our for on in to and or by with it at this that please tell me from any about has have are all there where i my give show us can document indexed documents state listed says say stated use uses".split()
 )
 groups = [
     {
@@ -143,8 +143,12 @@ groups = [
 ]
 
 
+def tokens(q):
+    return set(re.findall(r"[a-z0-9]+", re.sub(r"['\u2019]s\b", "", q.lower()))) - STOP
+
+
 def terms(q):
-    words = set(re.findall(r"[a-z0-9]+", q.lower())) - STOP
+    words = tokens(q)
     return words | set().union(*(g for g in groups if g & words))
 
 
@@ -267,7 +271,7 @@ def build_answer(db, scope, q, items, ai):
 
     if not items:
         return result()
-    direct = set(re.findall(r"[a-z0-9]+", q.lower())) - STOP
+    direct = tokens(q)
     deadline = "deadline" in words and bool(
         direct & {"deadline", "days", "claim", "remedy", "filing", "within", "period"}
     )
@@ -308,7 +312,10 @@ def build_answer(db, scope, q, items, ai):
         ]
         if overrides:
             rule = overrides[0]
-            answers.insert(0, "Applicable exception. " + rule["passage"])
+            answers.insert(
+                int(bool(answers) and "notice" in direct),
+                "Applicable exception. " + rule["passage"],
+            )
             add(rule)
             for x in relevant:
                 if (
@@ -423,6 +430,13 @@ def build_answer(db, scope, q, items, ai):
                 name = party["name"]
                 if not name:
                     continue
+                # A named tax lookup must identify the party, not just its invoice.
+                if (
+                    "gstin" in words
+                    and not words & {"seller", "buyer", "manufacturer", "consignee"}
+                    and not focus.issubset(tokens(name))
+                ):
+                    continue
                 ref = verified_fact(db, scope, row, role + ".name")
                 if not ref or name not in ref["passage"]:
                     continue
@@ -431,6 +445,7 @@ def build_answer(db, scope, q, items, ai):
                 idref = (
                     verified_fact(db, scope, row, role + ".gstin")
                     if "gstin" in words
+                    and not (role == "seller" and "manufacturer" in words)
                     else None
                 )
                 gst = (
@@ -490,6 +505,7 @@ def build_answer(db, scope, q, items, ai):
                 role == "manufacturer" and gst for role, _, gst in seen
             ):
                 answers.append("Manufacturer GSTIN — " + NOT_FOUND)
+            register_ids = set()
             for x in items:
                 if not x["heading"].startswith("register ") or not focus:
                     continue
@@ -498,8 +514,11 @@ def build_answer(db, scope, q, items, ai):
                 match = re.search(r"\b[A-Z0-9]{15}\b", x["passage"])
                 if match and match[0] not in found:
                     found.add(match[0])
+                    register_ids.add(match[0])
                     answers.append(match[0])
                     add(x)
+            if len(register_ids) > 1:
+                answers.insert(0, "Multiple GSTINs appear in the register.")
         return result()
     # Extractive answers: the model can select retrieved IDs but cannot supply claim text.
     candidates = []

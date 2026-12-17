@@ -34,10 +34,27 @@ def rows(words):
 def digital(page):
     w, h = page.rect.width, page.rect.height
     words = []
-    for x, y, r, b, s, *_ in page.get_text("words"):
+    angled = {}
+    for block in page.get_text(
+        "dict", flags=fitz.TEXTFLAGS_DICT & ~fitz.TEXT_PRESERVE_IMAGES
+    )["blocks"]:
+        for i, run in enumerate(block.get("lines", [])):
+            if 0.015 < abs(run["dir"][1]) < 0.5:
+                box = fitz.Rect(run["bbox"]) * page.rotation_matrix
+                angled[block["number"], i] = line(
+                    "".join(span["text"] for span in run["spans"]),
+                    "handwritten",
+                    [box.x0 / w, box.y0 / h, box.x1 / w, box.y1 / h],
+                    100,
+                )
+    for x, y, r, b, s, block_id, line_id, *_ in page.get_text("words"):
+        if (block_id, line_id) in angled:
+            continue
         box = fitz.Rect(x, y, r, b) * page.rotation_matrix
         words.append((box.x0 / w, box.y0 / h, box.x1 / w, box.y1 / h, s, 100))
-    return layout(words, "pdf")
+    return sorted(
+        layout(words, "pdf") + list(angled.values()), key=lambda item: item["bbox"][1]
+    )
 
 
 def layout(words, method, transform=lambda b: b):
@@ -262,9 +279,15 @@ def scanned(image, native=None):
         ]
         found.append(note)
         found.sort(key=lambda l: l["bbox"][1])
+    if not angle:
+        from .ink import refine
+
+        refine(native or original, found, flags, native is not None)
     visual = provider().inspect(image)
     if len(found) < 3 and visual.printed:
         found = [line(s, "vision") for s in visual.printed if s.strip()]
+    if any("cells" in entry for entry in found):
+        visual.handwritten = []
     if visual.handwritten:
         found = [l for l in found if l["method"] != "handwritten"]
     for item in visual.handwritten:
@@ -337,6 +360,19 @@ def read_pages(data, mime):
                     and not large
                 ):
                     append(lines)
+                    if not page.rotation and page.get_drawings():
+                        pages[-1]["tables"] = [
+                            dict(
+                                rows=t.extract(),
+                                bbox=[
+                                    v / z
+                                    for v, z in zip(
+                                        t.bbox, (page.rect.width, page.rect.height) * 2
+                                    )
+                                ],
+                            )
+                            for t in page.find_tables().tables
+                        ]
                 else:
                     factor = min(3, 2300 / max(page.rect.width, page.rect.height))
                     pix = page.get_pixmap(

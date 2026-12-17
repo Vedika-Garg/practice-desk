@@ -1,4 +1,82 @@
-# Repeatable evaluation
+# Practice Desk QA
+
+## Strict review on 17 December 2026
+
+**36 of 36 checks passed** across 14 extraction cases, 9 retrieval questions and 13 reliability and isolation cases. The separate regression suite reported 29 passed, 1 warning in 170.65s (0:02:50). The warning concerns the Starlette HTTPX test transport. The TypeScript and Vite production build passed. Alembic reported no pending schema changes.
+
+The baseline passed 26 of 36 checks. The final table uses a fresh local PostgreSQL database, real HTTP requests to Uvicorn, real worker subprocesses, pgvector, Tesseract and RapidOCR. No hosted service or live Gemini key was used. The numbers apply to the supplied synthetic files and one newly generated invoice. They do not estimate performance on arbitrary documents.
+
+### What changed
+
+- E2, E6 and E10 exposed errors in full-line OCR. A colour-based second pass reads localized ink. The receiving log now groups cells by geometry, retries unclear numeric crops and checks truncated decision words against the first OCR pass. Uncertain readings remain flagged. The two timber pages were checked for “Recheck freight - hold for review”. The receiving log was checked for “Cross-check logger before closing case. No deadline noted here.” and all 14 quantity, decision and remark triples against the scan.
+- E8 exposed sorting by horizontal baseline on angled annotations. The parser now keeps tilted PDF spans together and exports detected table cells. The notice has 14 and 16 data rows plus headers. The agreement governs the deadline.
+- E12 had only a page-level fallback. Connected ink strokes now get a localized review warning without inventing text. E13 had a page subtotal only in the transcript. It is now stored on the validated output page with its own evidence. An intermediate run caught an update to a discarded input dictionary.
+- Q3, Q5 and Q6 exposed role confusion and false matches on filler words. Named GSTIN lookups require party evidence. Manufacturer lookups suppress unrelated seller IDs. Register answers expose distinct matches with citations.
+- R13 exposed missing table and payment labels. The parser recognizes units, unit cost and balance due. The test generates a PDF with different headings, currency, shipping and row layout.
+
+### Results
+
+Amounts are decimal currency units. For E1–E4 the first fields are invoice ID, page count and item count. E2 also checks net, tax, printed amount, calculated amount, difference and warning. E10 checks PDF text on page one and OCR on page two. Citation links were resolved through the API and matched to scoped, stored passages. Q7 and Q8 show shortened answer excerpts. R8–R10 check original, image, export, citation page, history, job status, listing and a mismatched workspace path. R10 also attempts upload.
+
+| Check | Expected | Observed | Pass/fail |
+|---|---|---|---|
+| E1 Steel (ID, pages, rows, net, IGST, total, mismatch) | NST-441, 2, 30, 95260.00, 17146.80, 112406.80, False | NST-441, 2, 30, 95260.00, 17146.80, 112406.80, False | PASS |
+| E2 Timber (printed, computed, difference, warning, OCR pages, note pages) | CT-205, 2, 24, 232036.00, 41766.48, 273877.48, 273802.48, 75.00, True, 2, 2 | CT-205, 2, 24, 232036.00, 41766.48, 273877.48, 273802.48, 75.00, True, 2, 2 | PASS |
+| E3 Footwear | DS-119, 1, 14, 432575.02, Dockstep Industrial Footwear, Lockstep Footwear Works | DS-119, 1, 14, 432575.02, Dockstep Industrial Footwear, Lockstep Footwear Works | PASS |
+| E4 Distributor | RM-071, 2, 27, 102288.30, Rivetlane Metals Distribution, Arcbeam Rolling Works | RM-071, 2, 27, 102288.30, Rivetlane Metals Distribution, Arcbeam Rolling Works | PASS |
+| E5 Credit | credit_note, CN-RM-071, RM-071, 12, -2102.76 | credit_note, CN-RM-071, RM-071, 12, -2102.76 | PASS |
+| E6 Registration | Arcbeam Rolling Works, 05DEMOX0105A1ZX, Manufacturer copy - not the seller | Arcbeam Rolling Works, 05DEMOX0105A1ZX, Manufacturer copy - not the seller | PASS |
+| E7 Register | 7, 173, {'B2B': 119, 'AMEND': 20, 'CREDIT': 21, 'B2C': 13}, 636798.00, 114623.64, 751421.64 | 7, 173, {'B2B': 119, 'CREDIT': 21, 'AMEND': 20, 'B2C': 13}, 636798.00, 114623.64, 751421.64 | PASS |
+| E8 Notice (table sizes incl headers, deadline, p2 note) | [(15, 5), (17, 5)], None, Logger export missing - ask depot | [(15, 5), (17, 5)], None, Logger export missing - ask depot | PASS |
+| E9 Agreement pages, full sections | 24, 24 | 24, 24 | PASS |
+| E10 Mixed (methods, rows, exact full rows, note, strike review) | True, True, 14, 14, True, True | True, True, 14, 14, True, True | PASS |
+| E11 Handling | JT-2026-014, 11590.00, 300.00, 11890.00, False | JT-2026-014, 11590.00, 300.00, 11890.00, False | PASS |
+| E12 Scan (difference, mismatch, ink, localized review) | QP-2026-031, 3, 3240.00, 3250.00, 10.00, True, Recheck freight, True | QP-2026-031, 3, 3240.00, 3250.00, 10.00, True, Recheck freight, True | PASS |
+| E13 Rotated (ID, pages, degrees, page subtotal, total, warning) | CT-205, 1, 270, 139876.00, None, True | CT-205, 1, 270, 139876.00, None, True | PASS |
+| E14 Damaged (size, status, stage, message, other jobs) | 59, Failed, extraction, Truncated PDF: end marker missing, True | 59, Failed, extraction, Truncated PDF: end marker missing, True | PASS |
+| Q1 Who supplied our steel stock, timber and safety shoes? | Northforge Steelworks, Cedarline Timber Company, Dockstep Industrial Footwear | Seller (steel) — Northforge Steelworks / Seller (timber) — Cedarline Timber Company / Seller (safety) — Dockstep Industrial Footwear (steel p1, timber p1, timber p2, safety p1) | PASS |
+| Q2 What GSTIN is listed for the timber supplier? | 05DEMOX0205T1ZX | Seller (timber) — Cedarline Timber Company · GSTIN 05DEMOX0205T1ZX (timber p1, timber p2) | PASS |
+| Q3 What is Lockstep Footwear Works' GSTIN? | Not found in the indexed documents | Not found in the indexed documents (no citations) | PASS |
+| Q4 What is Arcbeam's GSTIN? | Not found in the indexed documents | Not found in the indexed documents (no citations) | PASS |
+| Q5 Who supplied our steel, who manufactured it, and what is the manufacturer's GSTIN? | Rivetlane supplies, Arcbeam manufactures, registration 05DEMOX0105A1ZX | Seller (steel) — Rivetlane Metals Distribution / Manufacturer — Arcbeam Rolling Works / Registrant — Arcbeam Rolling Works · GSTIN 05DEMOX0105A1ZX (steel p1, steel p2, manufacturer p1) | PASS |
+| Q6 What GSTIN does Mallowleaf Events use? | Multiple cited IDs including 05DEMOX0830D1ZX and 05DEMOX0837D1ZX | Multiple GSTINs appear in the register. / 05DEMOX0872D1ZX / 05DEMOX0858D1ZX / 05DEMOX0865D1ZX / 05DEMOX0851D1ZX / 05DEMOX0830D1ZX / 05DEMOX0844D1ZX / 05DEMOX0879D1ZX / 05DEMOX0837D1ZX (GST p6, GST p4, GST p5, GST p3, GST p1, GST p2) | PASS |
+| Q7 What is the claim deadline for a delayed temperature-controlled shipment? | Schedule C p13, 14 calendar days after scheduled delivery overrides p1 (30 days) | Applicable exception. The parties agree that for a delayed temperature-controlled shipment, a remedy request must be received within 14 calendar days after the scheduled delivery date / The notice does not specify a filing deadline. / The cited exception overrides this general rule. The parties agree that standard-delay remedy requests must be received within 30 calendar days after scheduled delivery (cold p1, vendor p13, vendor p1) | PASS |
+| Q8 Does the service notice state a different deadline? | No deadline in notice, agreement governs, cite both | The notice does not specify a filing deadline. / Applicable exception. The parties agree that for a delayed temperature-controlled shipment, a remedy request must be received within 14 calendar days after the scheduled delivery date / The cited exception overrides this general rule. The parties agree that standard-delay remedy requests must be received within 30 calendar days after scheduled delivery (cold p1, vendor p13, vendor p1) | PASS |
+| Q9 What is the penalty interest rate for late payment? | Not found in the indexed documents | Not found in the indexed documents (no citations) | PASS |
+| R1 Repeat bytes | One document and one hit | Same ID True, citations 1 | PASS |
+| R2 Reuse filename | Two documents | Distinct IDs True | PASS |
+| R3 Concurrent upload | Only old source during processing, then both | Processing throughout query True, sources 1 then 2 | PASS |
+| R4 Transient error | Retry to Ready, clean counts | Observed retry then Ready. Clean vs retry (rows, chunks, distinct ordinals) (3, 14, 14) vs (3, 14, 14) | PASS |
+| R5 Kill during extraction | Reclaim, Ready, clean counts | Invisible at crash True, Ready generation 3, counts (3, 14, 14) | PASS |
+| R6 Kill after insert | Invisible before commit, recover once | Invisible at crash True, Ready generation 3, counts (3, 14, 14) | PASS |
+| R7 Cache | Miss, hit, miss with added evidence | ['miss', 'hit', 'miss'], sources 1 to 2 | PASS |
+| R8 Unassigned accountant | All scoped routes deny | Visible firms 1, HTTP [404, 404, 404, 404, 404, 404, 404, 404] | PASS |
+| R9 Other firm | All scoped routes deny | Visible firms 1, HTTP [404, 404, 404, 404, 404, 404, 404, 404] | PASS |
+| R10 Sibling client | Read and upload denied | Visible firms 1, HTTP [404, 404, 404, 404, 404, 404, 404, 404, 404] | PASS |
+| R11 20 scans ahead | B can query and finish before A drains | B query succeeded, started within 4.5s of poll, A outstanding at B start 20, at B Ready 20 | PASS |
+| R12 Signup | No existing firm or data | Visible firms 0, HTTP [404, 404, 404, 404, 404, 404, 404, 404] | PASS |
+| R13 Unseen layout | UQ-81276, Meadow Supply Ltd, 2026-11-07, USD, 22 + 1.25 = 23.25, two rows | ['UQ-81276', 'Meadow Supply Ltd', '2026-11-07', 'USD', '22.00', '1.25', '23.25', 2] | PASS |
+
+### Reproduction and limits
+
+Run the commands below from backend in a Python 3.11 environment with requirements-test.txt installed, English and OSD Tesseract data, and a local PostgreSQL instance with pgvector. Set FIXTURES to the unpacked root holding the four sorted folders. DATABASE_URL must point to a loopback PostgreSQL role with database creation privileges. The strict runner creates and drops its own randomly named database. Keep the raw file outside the repository because it contains document text. Use a new output filename each time.
+
+~~~sh
+python tests/strict_run.py /path/outside/repo/capture.json
+python tests/strict_report.py /path/outside/repo/capture.json
+python tests/fixture_audit.py /path/outside/repo/capture.json git
+~~~
+
+The retry case deliberately injects a transient timeout. The crash cases block extraction persistence and chunk insertion respectively, kill the worker process tree and restart it with the original lease settings. A real transaction rollback protects publication. The backlog test uses distinct scan bytes with differing metadata. It measures fairness through Firm B completion, without waiting for every remaining Firm A scan.
+
+**Fixture audit.** The case-insensitive scan checked 1025 patterns across 41 application, schema and configuration files and found zero matches. It includes filenames, invoice references, party names, GSTINs, totals in different formats and the complete questions. Test files, the browser smoke test, documentation and the dependency lockfile were excluded. This is a literal scan, not a proof against every possible encoded value.
+
+An earlier concurrent test attempt timed out under load. The in-process regression helper also lost a lease during a slow OCR pass while other suites were running. The production supervisor renews the lease separately. The final runs were scheduled sequentially. OCR remains fallible on other fields, including some merged quantity and unit tokens and a rotated scan's tax ID. The app flags those readings. The agreement check measures coverage and numbered headings, not character-by-character fidelity.
+
+## Earlier verification history
+
+The following observations predate the strict review. The table above supersedes earlier results for the same fixtures.
+
 
 Local run with Python 3.11.9 on Windows, PostgreSQL 16.2, pgvector 0.6.2, Tesseract 5.5.4 and the local search provider. The full fixture suite returned **29 passed in 20.45 seconds**, with one deprecation warning about Starlette's HTTPX test transport. The tests use PostgreSQL savepoints to roll back test data. Separate Chrome runs used real API and worker processes on a disposable seeded database. See README for the exact commands. No hosted or live Gemini result is implied.
 
@@ -26,7 +104,3 @@ Local run with Python 3.11.9 on Windows, PostgreSQL 16.2, pgvector 0.6.2, Tesser
 | Separate firms and sessions, test_cross_session_search_while_other_firm_processes | Query Ready content while foreign upload is Processing | Correct three suppliers, no foreign seller, unrelated user could not read history | Processing state held during the test |
 | Browser citation and client switch | Highlight on the original page, fresh chat | Chrome loaded page 13 with a nonzero highlight. Switching clients removed answer cards | Verified locally |
 | PDF quota and duplicate at limit | Permit 50 distinct files, allow repeat, reject 51st | All assertions passed | Uses provisional PDF headers to test admission only |
-
-## Next improvement
-
-Build a withheld set of handwritten cells with reviewed transcripts and measure field accuracy and abstention separately. Compare second-pass region OCR and vision against that set. Never accept a quantity because it makes the arithmetic balance. Add real crash and concurrent-upload load tests before production.

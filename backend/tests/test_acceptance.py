@@ -76,6 +76,7 @@ def test_alternate_images(account, db):
     for pattern in ("timber*png", "timber*jpg"):
         keys.add(upload(owner, path, source(pattern))["id"])
         result = finish(db)
+        assert result["pages"][0]["page_subtotal"] == "139876.00"
         assert result["total"] is None and len(result["line_items"]) == 16
         assert any(w["code"] == "missing_total" for w in result["warnings"])
     assert result["pages"][0]["rotation"] in (90, 270)

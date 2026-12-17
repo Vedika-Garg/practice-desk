@@ -163,7 +163,7 @@ def parse(pages, doc):
     taxes = []
     table = False
     header = None
-    for p in pages:
+    for p in out.pages:
         for review in p["review"]:
             flag(
                 "needs_review",
@@ -217,7 +217,9 @@ def parse(pages, doc):
                     and l["method"] == "handwritten"
                 ):
                     mark("register_rows." + str(len(out.register_rows)), ev)
-                    out.register_rows.append(dict(header=header, text=s, evidence=ev))
+                    out.register_rows.append(
+                        dict(header=header, text=s, evidence=ev, **l.get("cells", {}))
+                    )
                 if find(r"struck.out|not legible|illegible"):
                     flag(
                         "needs_review", "Inspect ambiguous mark. No value assigned.", ev
@@ -270,15 +272,18 @@ def parse(pages, doc):
             if m := find(r"\b(INR|USD|EUR|GBP|AED|CAD|AUD|JPY|SGD)\b|₹"):
                 put("currency", "INR" if m[0] == "₹" else m[0].upper(), ev)
             if find(
-                r"(description|item|product|particulars).*(qty|quantity|rate|unit price)"
+                r"(description|item|product|particulars).*(qty|quantity|rate|unit price|units|unit cost)"
             ):
                 table = True
                 header = s
                 continue
             if find(
-                r"^(page sub|tax and|sub.?total|net taxable|amount due|total|printed total|grand total|handling|freight)"
+                r"^(page sub|tax and|sub.?total|net taxable|amount due|balance due|total|printed total|grand total|handling|freight)"
             ):
                 table = False
+            if m := find(r"^page sub.?total[^0-9]*([\d,]+\.\d{2})"):
+                p["page_subtotal"] = str(decimal(m[1]))
+                mark(f"pages.{p['page'] - 1}.page_subtotal", ev)
             if table and (m := item.match(s)):
                 desc, q, u, price, amount = m.groups()
                 if q.isalpha():
@@ -309,7 +314,7 @@ def parse(pages, doc):
             if find(r"^(?:sub.?total|net taxable value|taxable amount)\b"):
                 put("subtotal", value, ev)
             elif find(
-                r"^(?:grand total|amount due|printed total|total(?: amount| due| payable)?|invoice total|net payable)\s*(?:as printed)?\s*:?\s*"
+                r"^(?:grand total|amount due|balance due|printed total|total(?: amount| due| payable)?|invoice total|net payable)\s*(?:as printed)?\s*:?\s*"
                 + money
             ):
                 put("total", value, ev)

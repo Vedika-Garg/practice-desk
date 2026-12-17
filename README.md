@@ -2,7 +2,9 @@
 
 A multi-tenant document review app for accounting practices. Upload synthetic invoices and agreements, follow durable jobs, inspect evidence and ask questions within one authorized workspace. There is no billing integration.
 
-**Review status.** The local Windows run used PostgreSQL 16.2, pgvector 0.6.2 and real Tesseract OCR. See [evaluation](EVALUATION.md) for the tested scope. No hosted URL is claimed. Paid services are unnecessary for local mode. The Docker, managed hosting and live Google paths require independent verification.
+**Review status.** The local Windows run used PostgreSQL 16.2, pgvector 0.6.2 and local Tesseract and RapidOCR recognition. See [evaluation](EVALUATION.md) for the tested scope. No hosted URL is claimed. Paid services are unnecessary for local mode. The Docker, managed hosting and live Google paths require independent verification.
+
+See [deployment steps](DEPLOY.md) for the Neon and Render demo.
 
 ## Quick start with Docker
 
@@ -78,7 +80,7 @@ On a fresh migrated database run `python -m app.seed` inside backend before open
 - See [.env.example](.env.example). Compose substitutes its variables. Native Python reads process environment variables directly.
 - PDF, PNG and JPEG are recognized from bytes. A PDF header is provisional until the worker verifies the trailer, parser repair state, password state, page count and actual content. Unsupported or oversized files get explicit errors. A damaged PDF can be accepted and then fail extraction.
 - A request accepts 1–10 files, at most 20 MiB each, up to 100 PDF pages per file or 25 million pixels per standalone image. The browser groups larger selections. The workspace holds at most 50 PDFs plus images. Use an upstream request size limit and storage quotas in production.
-- Without GEMINI_API_KEY the system uses Tesseract, deterministic 768-dimensional hashed character trigrams, pgvector cosine search, Postgres full-text search and extractive answers. Local vectors encode spelling similarity, not learned semantics. There is no simulated model response.
+- Without GEMINI_API_KEY the system uses Tesseract with a RapidOCR colour-ink pass on full-page embedded scans, deterministic 768-dimensional hashed character trigrams, pgvector cosine search, Postgres full-text search and extractive answers. Local vectors encode spelling similarity, not learned semantics. There is no simulated model response.
 - With a key, scans are sent to Gemini for difficult text and handwriting, passages are embedded in batches, and general questions can send selected passages and their headings for evidence selection. Keep the key server-side. Configure VISION_MODEL, CHAT_MODEL and EMBEDDING_MODEL. Check [model pricing](https://ai.google.dev/gemini-api/docs/pricing) and [active project limits](https://aistudio.google.com/rate-limit) before use. No RPM or daily quota is assumed. Reindex in a fresh workspace after changing the embedding model.
 - A transient stage may run three times with backoff. One active stage per firm is the default. DEMO_FAILURE=1 lets owners and admins inject one retry on new uploads. Jobs, files, grants, turns and indexes survive process restarts. The in-memory cache and active browser conversation ID do not.
 - See [API and data contracts](LLD/README.md), [OpenAPI](LLD/openapi.json), [extraction schema](LLD/extraction.schema.json), [architecture](HLD/README.md), [implementation](IMPLEMENTATION.md), [demo](DEMO.md), [audit](AUDIT.md) and [interview guide](INTERVIEW.md).
