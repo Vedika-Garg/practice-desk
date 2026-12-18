@@ -7,7 +7,7 @@ RUN npm run build
 
 FROM python:3.11-slim-bookworm AS base
 RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-osd libtesseract-dev libleptonica-dev pkg-config g++ libglib2.0-0 libgomp1 && rm -rf /var/lib/apt/lists/*
-ENV TESSDATA_PREFIX=/usr/share/tesseract-ocr/5/tessdata OMP_THREAD_LIMIT=1
+ENV TESSDATA_PREFIX=/usr/share/tesseract-ocr/5/tessdata OMP_THREAD_LIMIT=1 MALLOC_ARENA_MAX=2 MALLOC_TRIM_THRESHOLD_=131072 OPENCV_FOR_THREADS_NUM=1 OPENBLAS_NUM_THREADS=1 WORKER_TOTAL_MIB=468
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /desk/backend
 COPY backend/requirements.txt ./

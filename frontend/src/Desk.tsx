@@ -1,3 +1,4 @@
+import { fetchJson, TemporaryError } from "./api";
 import { useEffect, useState, useRef } from "react";
 type Doc = {
   id: string;
@@ -51,23 +52,13 @@ type Data = {
 };
 async function request<T>(url: string, body?: FormData | object): Promise<T> {
   const form = body instanceof FormData;
-  const res = await fetch("/api" + url, {
+  return fetchJson<T>("/api" + url, {
     method: body ? "POST" : "GET",
     headers: form
       ? { "X-Desk": "1" }
       : { "X-Desk": "1", "Content-Type": "application/json" },
     body: form ? body : JSON.stringify(body),
   });
-  const data = await res
-    .json()
-    .catch(() => ({ detail: "Service temporarily unavailable" }));
-  if (!res.ok)
-    throw Error(
-      typeof data.detail === "string"
-        ? data.detail
-        : "Unable to process request",
-    );
-  return data;
 }
 
 function Viewer({
@@ -324,6 +315,7 @@ export default function Desk({
   name: string;
   role: string;
 }) {
+  const [offline, connectionLost] = useState(false);
   const [docs, set] = useState<Doc[]>([]);
   const [error, report] = useState("");
   const [notice, notify] = useState("");
@@ -347,9 +339,17 @@ export default function Desk({
     async function poll() {
       try {
         const list = await request<Doc[]>(path);
-        if (active) set(list);
+        if (active) {
+          set(list);
+          connectionLost(false);
+        }
       } catch (e) {
         if (active) {
+          if (e instanceof TemporaryError) {
+            connectionLost(true);
+            return;
+          }
+          connectionLost(false);
           set([]);
           open(undefined);
           update([]);
@@ -401,6 +401,7 @@ export default function Desk({
   }
   return (
     <div className="space-y-4">
+      {offline && <p role="status">Reconnecting to Practice Desk. Document status may be out of date.</p>}
       {error && (
         <p role="alert" className="text-red-800 bg-red-50 p-3">
           {error}

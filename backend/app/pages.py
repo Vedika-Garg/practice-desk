@@ -6,7 +6,7 @@ from statistics import median
 import pymupdf as fitz
 from PIL import Image
 
-from .documents import MAX_PAGES, MAX_PIXELS
+from .limits import MAX_PAGES, MAX_PIXELS
 from .provider import provider
 
 
@@ -84,8 +84,8 @@ def ink_note(image):
     import numpy as np
     import tesserocr as tess
 
-    a = np.asarray(image, dtype=np.int16)
-    blue = a[:, :, 2] - a[:, :, 0]
+    a = np.asarray(image)
+    blue = a[:, :, 2].astype(np.int16) - a[:, :, 0]
     ys, xs = np.where((blue > 52) & (a[:, :, 0] < 170))
     if len(xs) < 120:
         return None
@@ -145,9 +145,11 @@ def scanned(image, native=None):
     import tesserocr as tess
 
     path = os.getenv("TESSDATA_PREFIX", "/usr/share/tesseract-ocr/5/tessdata")
-    image = image.convert("RGB")
+    cv2.setNumThreads(1)
     image.thumbnail((2400, 2400))
-    original = image.copy()
+    if image.mode != "RGB":
+        image = image.convert("RGB")
+    original = image
     angle = 0
     with tess.PyTessBaseAPI(path=path, lang="osd", psm=tess.PSM.OSD_ONLY) as detector:
         detector.SetImage(image)
@@ -250,7 +252,8 @@ def scanned(image, native=None):
             if title and api.MeanTextConf() > 60:
                 words.append((0, 0, 1, top / gray.shape[0], title, api.MeanTextConf()))
     found = layout(words, "ocr", back)
-    rgb = np.asarray(original, dtype=np.int16)
+    del gray, it, api, detector
+    rgb = np.asarray(original)
     for l in found:
         for word in l["words"]:
             if word["text"] in raw:
@@ -260,11 +263,15 @@ def scanned(image, native=None):
         if (
             region.size
             and (
-                (region[:, :, 2] - region[:, :, 0] > 52) & (region[:, :, 0] < 160)
+                (cv2.subtract(region[:, :, 2], region[:, :, 0]) > 52)
+                & (region[:, :, 0] < 160)
             ).mean()
             > 0.004
         ):
             l["method"] = "handwritten"
+    del rgb
+    if found:
+        del region
     flags = []
     note = ink_note(native or image)
     if note and not angle:
@@ -280,6 +287,12 @@ def scanned(image, native=None):
         found.append(note)
         found.sort(key=lambda l: l["bbox"][1])
     if not angle:
+        if os.name == "posix":
+            import ctypes
+
+            trim = getattr(ctypes.CDLL(None), "malloc_trim", None)
+            if trim:
+                trim(0)
         from .ink import refine
 
         refine(native or original, found, flags, native is not None)
@@ -392,10 +405,12 @@ def read_pages(data, mime):
                             native = Image.open(
                                 BytesIO(pdf.extract_image(image_ref)["image"])
                             ).convert("RGB")
-                    scan, flags, angle, skew = scanned(
-                        Image.frombytes("RGB", (pix.width, pix.height), pix.samples),
-                        native,
+                    raster = Image.frombytes(
+                        "RGB", (pix.width, pix.height), pix.samples_mv
                     )
+                    del pix
+                    scan, flags, angle, skew = scanned(raster, native)
+                    del raster, native
                     if large and len(content) > 80:
                         scan = [l for l in scan if l["text"] not in content]
                         scan = lines + scan

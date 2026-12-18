@@ -15,7 +15,10 @@ def reader():
 
     return RapidOCR(
         params={
-            "EngineConfig.onnxruntime.intra_op_num_threads": 2,
+            "Det.limit_type": "max",
+            "Det.limit_side_len": 960,
+            "Rec.rec_batch_num": 1,
+            "EngineConfig.onnxruntime.intra_op_num_threads": 1,
             "EngineConfig.onnxruntime.inter_op_num_threads": 1,
         }
     )
@@ -43,16 +46,37 @@ def refine(image, found, flags, native):
             )
     if not native:
         return
-    engine = reader()
-    result = engine(image, use_det=True, use_cls=True)
-    if not result.txts or getattr(result, "boxes", None) is None:
-        return
+    # Only detect in ink-bearing strips. Accept each box in one core strip,
+    # retaining padding on both sides for text across crop boundaries.
+    blue = (cv2.subtract(a[:, :, 2], a[:, :, 0]) > 52) & (a[:, :, 0] < 170)
     ink = []
-    for text, poly, score in zip(result.txts, result.boxes, result.scores):
-        x, y = map(int, poly.min(0))
-        r, b = map(int, poly.max(0))
-        if r > x and b > y and 0.014 < mask[y:b, x:r].mean() < 0.35:
-            ink.append((x / w, y / h, r / w, b / h, text, float(score) * 100))
+    step = 240
+    for top in range(0, h, step):
+        if blue[top : top + step].sum() < 65:
+            continue
+        xs = np.flatnonzero(blue[max(0, top - 40) : top + step + 40].any(axis=0))
+        left = max(0, int(xs[0]) - 48)
+        offset = max(0, top - 64)
+        tile = image.crop(
+            (left, offset, min(w, int(xs[-1]) + 48), min(h, top + step + 64))
+        )
+        engine = reader()
+        result = engine(tile, use_det=True, use_cls=False)
+        if not result.txts or getattr(result, "boxes", None) is None:
+            continue
+        for text, poly, score in zip(result.txts, result.boxes, result.scores):
+            poly = poly + [left, offset]
+            x, y = map(int, poly.min(0))
+            r, b = map(int, poly.max(0))
+            if (
+                top <= (y + b) / 2 < top + step
+                and r > x
+                and b > y
+                and 0.014 < mask[y:b, x:r].mean() < 0.35
+            ):
+                ink.append((x / w, y / h, r / w, b / h, text, float(score) * 100))
+    if not ink:
+        return
     register = any(
         re.search(r"(?i)description.*q(?:ty|uantity).*decision.*remarks", entry["text"])
         for entry in found

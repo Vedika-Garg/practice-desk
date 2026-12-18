@@ -1,3 +1,4 @@
+import { fetchJson } from "./api";
 import { useEffect, useState, FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
@@ -13,14 +14,11 @@ async function api<T>(
   method = "GET",
   body?: unknown,
 ): Promise<T> {
-  const res = await fetch("/api" + path, {
+  return fetchJson<T>("/api" + path, {
     method,
     headers: { "Content-Type": "application/json", "X-Desk": "1" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  const data = await res.json();
-  if (!res.ok) throw Error(data.detail || "Request failed");
-  return data;
 }
 function submit(
   action: (data: Record<string, string>) => Promise<void>,
@@ -221,6 +219,7 @@ function Practice({ firm }: { firm: Firm }) {
       api<Client[]>(path + "/clients"),
       manager ? api<Member[]>(path + "/members") : Promise.resolve([]),
     ]);
+    report("");
     setClients(list);
     select(prefer || list[0]?.id || "");
     setMembers(people);

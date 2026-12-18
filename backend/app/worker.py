@@ -6,7 +6,9 @@ import os
 import random
 import subprocess
 import sys
+import tempfile
 import time
+from pathlib import Path
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -177,29 +179,85 @@ def process(job):
             fail(db, job, reason)
 
 
-def supervise(job):
-    proc = subprocess.Popen(
-        [sys.executable, "-m", "app.worker", json.dumps(job, default=str)]
-    )
-    deadline = time.monotonic() + int(os.getenv("STAGE_TIMEOUT", "900"))
+def resident_bytes():
+    # cgroup v2 includes the API and child. Reclaimable file cache is not
+    # evidence of an oversized scan.
     try:
-        while True:
-            try:
-                if proc.wait(timeout=20) == 0:
-                    return
-                break
-            except subprocess.TimeoutExpired:
-                if time.monotonic() > deadline:
+        root = Path("/sys/fs/cgroup")
+        stats = dict(
+            pair.split() for pair in (root / "memory.stat").read_text().splitlines()
+        )
+        return int(stats["anon"]) + int(stats.get("kernel", 0))
+    except (OSError, ValueError, KeyError):
+        return 0
+
+
+def supervise(job):
+    # Keep the full HTTP / ORM stack out of the image-processing child.
+    # Unnamed files close even on a failed stage. Only the supervisor publishes.
+    plain = job["stage"] == "extraction" and not job["inject"]
+    with tempfile.TemporaryFile() as src, tempfile.TemporaryFile() as out:
+        if plain:
+            with Session(engine) as db:
+                fence(db, job)
+                src.write(storage.read(db, job["id"]))
+            src.seek(0)
+            proc = subprocess.Popen(
+                [sys.executable, "-m", "app.scan_stage", job["mime"], str(job["id"])],
+                stdin=src,
+                stdout=out,
+            )
+        else:
+            proc = subprocess.Popen(
+                [sys.executable, "-m", "app.worker", json.dumps(job, default=str)]
+            )
+        deadline = time.monotonic() + int(os.getenv("STAGE_TIMEOUT", "900"))
+        renewal = time.monotonic() + 20
+        budget = int(os.getenv("WORKER_TOTAL_MIB", "0")) * 1024**2
+        peak = 0
+        reason = "Worker exited unexpectedly"
+        try:
+            while proc.poll() is None:
+                now = time.monotonic()
+                if now > deadline:
+                    reason = "Processing timed out"
                     break
-                with Session(engine) as db, db.begin():
-                    if not pulse(db, job):
-                        return
-    finally:
-        if proc.poll() is None:
-            proc.kill()
-            proc.wait()
-    with Session(engine) as db, db.begin():
-        fail(db, job, "Stage timed out or worker exited")
+                if budget:
+                    peak = max(peak, resident_bytes())
+                    if peak > budget:
+                        reason = "Server memory limit approached. Retry this file when other activity finishes."
+                        break
+                if now >= renewal:
+                    with Session(engine) as db, db.begin():
+                        if not pulse(db, job):
+                            return
+                    renewal = now + 20
+                time.sleep(0.12 if budget else 0.4)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+            if peak:
+                print(
+                    "Stage",
+                    job["stage"],
+                    "peak container MiB",
+                    peak // 1048576,
+                    flush=True,
+                )
+        if proc.returncode == 0:
+            if not plain:
+                return
+            out.seek(0)
+            result = json.load(out)
+            with Session(engine) as db, db.begin():
+                if "invalid" in result:
+                    fail(db, job, result["invalid"], True)
+                else:
+                    checkpoint(db, job, result)
+            return
+        with Session(engine) as db, db.begin():
+            fail(db, job, reason)
 
 
 def run():

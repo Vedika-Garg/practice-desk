@@ -11,11 +11,10 @@ from PIL import Image
 from sqlalchemy import text
 
 from .access import DB, Scope, Workspace, require_found
+from .limits import MAX_BYTES, MAX_PIXELS
+from .limits import MAX_PAGES as MAX_PAGES
 
 router = APIRouter(prefix="/api/firms/{firm_id}/clients/{client_id}")
-MAX_BYTES = 20 * 1024 * 1024
-MAX_PIXELS = 25_000_000
-MAX_PAGES = 100
 fields = """id,filename,mime,size,status,stage,attempts,created_at,ready_at,error,
 case when status='Failed' then stage end as failed_stage"""
 boundary = "firm_id=:firm AND client_id=:client"
