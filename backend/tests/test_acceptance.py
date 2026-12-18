@@ -192,3 +192,6 @@ def test_individual_charge_evidence(account, db):
         assert value in result["answer"], result
         assert len(result["citations"]) == 1
     assert ask(user, path, "Delivery charge?")["answer"] == NOT_FOUND
+    for party in ("supplier", "seller", "vendor"):
+        missing = ask(user, path, f"What is the {party}'s GSTIN?")
+        assert missing["answer"] == NOT_FOUND and not missing["citations"]

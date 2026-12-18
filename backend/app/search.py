@@ -491,7 +491,7 @@ def build_answer(db, scope, q, items, ai):
                     "gstin" in words
                     and not gst
                     and role != "manufacturer"
-                    and not direct & {"supplier", "seller", "supplied"}
+                    and not (role == "seller" and "manufacturer" in words and "seller" in words)
                 ):
                     continue
                 label = role.replace("_", " ").title()
