@@ -1,6 +1,6 @@
 # Practice Desk architecture
 
-One Docker image builds the React client and packages the API and Python worker. The supervisor starts both processes. Each processing stage runs in a short-lived child with a deadline. The browser can ask questions about published documents while the worker handles a scan. Postgres is the system of record. There is no in-memory job queue.
+One Docker image builds the React client and packages the API and Python worker. In the combined deployment, the queue supervisor runs in a thread alongside Uvicorn. It starts one child at a time. Separate worker deployments can run python -m app.worker instead. Each processing stage runs in a short-lived child with a deadline. The browser can ask questions about published documents while the worker handles a scan. Postgres is the system of record. There is no in-memory job queue.
 
 ```mermaid
 flowchart LR

@@ -1,5 +1,60 @@
 # Practice Desk QA
 
+## Live verification on 18 December 2026
+
+Render Free, Singapore, commit 6195474704820722516d2d52124b66dab8e16a87, Neon PostgreSQL 16 with pgvector, local OCR and retrieval. Gemini was disabled. This is a functional test on the free instance, not a production capacity guarantee.
+
+Earlier Render events recorded 512 MiB out-of-memory kills during document processing. The combined deployment now shares the server process with the queue supervisor, runs extraction in a child without the web framework and database drivers, releases image buffers earlier and processes ink in overlapping strips. Selectable PDFs use text coordinates and a geometric table fallback. Indexing gets priority within a firm. The UI retries interrupted reads and retains last-known document status on a temporary outage. It does not replay writes.
+
+### Hosted procedure
+
+Upload the four synthetic folders through the document API into separate authorized workspaces. Poll document IDs until terminal, download the actual extraction JSON, ask the nine questions below and open each distinct citation image. Repeat in fresh workspaces to avoid deduplication against earlier results. Column labels and field order follow the strict local review below. The extra standalone PNG check lists page count, invoice number, item count, page subtotal, invoice total and missing-total warning.
+
+The first pass spanned two releases. Its monitoring client reached its waiting limit and later retried a connection error. Polling resumed against the stored jobs. All 15 fixture outcomes, nine questions and 16 distinct page-image links passed. The results below come from a separate fresh tenant on the final build.
+
+**24 of 24 passed.** All 14 valid files reached Ready, the 59-byte PDF failed at extraction and all nine questions passed. All 17 distinct cited page images in this run returned images. Render reported no further server failures during this run. The largest sampled Render memory reading at 30-second resolution was about 309 MiB of 512 MiB. This is a sampled value and may miss brief peaks.
+
+| Check | Expected | Observed | Pass/fail |
+|---|---|---|---|
+| E1 Steel (ID, pages, rows, net, IGST, total, mismatch) | NST-441, 2, 30, 95260.00, 17146.80, 112406.80, False | NST-441, 2, 30, 95260.00, 17146.80, 112406.80, False | PASS |
+| E2 Timber (printed, computed, difference, warning, OCR pages, note pages) | CT-205, 2, 24, 232036.00, 41766.48, 273877.48, 273802.48, 75.00, True, 2, 2 | CT-205, 2, 24, 232036.00, 41766.48, 273877.48, 273802.48, 75.00, True, 2, 2 | PASS |
+| E3 Footwear | DS-119, 1, 14, 432575.02, Dockstep Industrial Footwear, Lockstep Footwear Works | DS-119, 1, 14, 432575.02, Dockstep Industrial Footwear, Lockstep Footwear Works | PASS |
+| E4 Distributor | RM-071, 2, 27, 102288.30, Rivetlane Metals Distribution, Arcbeam Rolling Works | RM-071, 2, 27, 102288.30, Rivetlane Metals Distribution, Arcbeam Rolling Works | PASS |
+| E5 Credit | credit_note, CN-RM-071, RM-071, 12, -2102.76 | credit_note, CN-RM-071, RM-071, 12, -2102.76 | PASS |
+| E6 Registration | Arcbeam Rolling Works, 05DEMOX0105A1ZX, Manufacturer copy - not the seller | Arcbeam Rolling Works, 05DEMOX0105A1ZX, Manufacturer copy - not the seller | PASS |
+| E7 Register | 7, 173, {'B2B': 119, 'AMEND': 20, 'CREDIT': 21, 'B2C': 13}, 636798.00, 114623.64, 751421.64 | 7, 173, {'B2B': 119, 'CREDIT': 21, 'AMEND': 20, 'B2C': 13}, 636798.00, 114623.64, 751421.64 | PASS |
+| E8 Notice (table sizes incl headers, deadline, p2 note) | [(15, 5), (17, 5)], None, Logger export missing - ask depot | [(15, 5), (17, 5)], None, Logger export missing - ask depot | PASS |
+| E9 Agreement pages, full sections | 24, 24 | 24, 24 | PASS |
+| E10 Mixed (methods, rows, exact full rows, note, strike review) | True, True, 14, 14, True, True | True, True, 14, 14, True, True | PASS |
+| E11 Handling | JT-2026-014, 11590.00, 300.00, 11890.00, False | JT-2026-014, 11590.00, 300.00, 11890.00, False | PASS |
+| E12 Scan (difference, mismatch, ink, localized review) | QP-2026-031, 3, 3240.00, 3250.00, 10.00, True, Recheck freight, True | QP-2026-031, 3, 3240.00, 3250.00, 10.00, True, Recheck freight, True | PASS |
+| E13 Rotated (ID, pages, degrees, page subtotal, total, warning) | CT-205, 1, 270, 139876.00, None, True | CT-205, 1, 270, 139876.00, None, True | PASS |
+| E14 Damaged (size, status, stage, message, other jobs) | 59, Failed, extraction, Truncated PDF: end marker missing, True | 59, Failed, extraction, Truncated PDF: end marker missing, True | PASS |
+| E15 Standalone first page PNG | [1, 'CT-205', 16, '139876.00', None, True] | [1, 'CT-205', 16, '139876.00', None, True] | PASS |
+| Q1 Who supplied our steel stock, timber and safety shoes? | Northforge Steelworks, Cedarline Timber Company, Dockstep Industrial Footwear | Seller (steel) — Northforge Steelworks / Seller (timber) — Cedarline Timber Company / Seller (safety) — Dockstep Industrial Footwear (steel p1, steel p2, timber p1, timber p2, safety p1) | PASS |
+| Q2 What GSTIN is listed for the timber supplier? | 05DEMOX0205T1ZX | Seller (timber) — Cedarline Timber Company · GSTIN 05DEMOX0205T1ZX (timber p1, timber p2) | PASS |
+| Q3 What is Lockstep Footwear Works' GSTIN? | Not found in the indexed documents | Not found in the indexed documents (no citations) | PASS |
+| Q4 What is Arcbeam's GSTIN? | Not found in the indexed documents | Not found in the indexed documents (no citations) | PASS |
+| Q5 Who supplied our steel, who manufactured it, and what is the manufacturer's GSTIN? | Rivetlane supplies, Arcbeam manufactures, registration 05DEMOX0105A1ZX | Seller (steel) — Rivetlane Metals Distribution / Manufacturer — Arcbeam Rolling Works / Registrant — Arcbeam Rolling Works · GSTIN 05DEMOX0105A1ZX (steel p1, steel p2, manufacturer p1) | PASS |
+| Q6 What GSTIN does Mallowleaf Events use? | Multiple cited IDs including 05DEMOX0830D1ZX and 05DEMOX0837D1ZX | Multiple GSTINs appear in the register. / 05DEMOX0872D1ZX / 05DEMOX0858D1ZX / 05DEMOX0879D1ZX / 05DEMOX0851D1ZX / 05DEMOX0830D1ZX / 05DEMOX0844D1ZX / 05DEMOX0837D1ZX / 05DEMOX0865D1ZX (GST p6, GST p4, GST p3, GST p1, GST p2, GST p5) | PASS |
+| Q7 What is the claim deadline for a delayed temperature-controlled shipment? | Schedule C p13, 14 calendar days after scheduled delivery overrides p1 (30 days) | Applicable exception. The parties agree that for a delayed temperature-controlled shipment, a remedy request must be received within 14 calendar days after the scheduled delivery date / The notice does not specify a filing deadline. / The cited exception overrides this general rule. The parties agree that standard-delay remedy requests must be received within 30 calendar days after scheduled delivery (cold p1, vendor p13, vendor p1) | PASS |
+| Q8 Does the service notice state a different deadline? | No deadline in notice, agreement governs, cite both | The notice does not specify a filing deadline. / Applicable exception. The parties agree that for a delayed temperature-controlled shipment, a remedy request must be received within 14 calendar days after the scheduled delivery date / The cited exception overrides this general rule. The parties agree that standard-delay remedy requests must be received within 30 calendar days after scheduled delivery (cold p1, vendor p13, vendor p1) | PASS |
+| Q9 What is the penalty interest rate for late payment? | Not found in the indexed documents | Not found in the indexed documents (no citations) | PASS |
+
+### Additional verification
+
+| Check | Expected | Observed | Result |
+|---|---|---|---|
+| Health, frontend, JavaScript and CSS | HTTP 200 | All four returned 200 | PASS |
+| Login | Scoped account access | All four demo roles signed in | PASS |
+| Restricted URLs | Owner allowed, unassigned accountant, sibling client and other firm denied | Seven owner reads returned 200, all 21 unauthorized reads returned 404 | PASS |
+| Duplicate bytes | Reuse document ID | Same ID and duplicate flag | PASS |
+| Search during processing | Only Ready citations, reuse on repeat | Cited indexed distributor, miss then hit | PASS |
+| Browser request helper, simulated locally | Retry transient reads only | HTML error recovery, no POST replay, immediate 403 handling | PASS |
+| Local regressions | No failures | 29 passed, one Starlette test transport deprecation warning | PASS |
+
+The earlier worker kill and rollback tests below were local. No production process was deliberately killed. The damaged sample is deliberately retained as Failed to demonstrate the extraction error. Slow or sleeping free instances can take time to respond.
+
 ## Strict review on 17 December 2026
 
 **36 of 36 checks passed** across 14 extraction cases, 9 retrieval questions and 13 reliability and isolation cases. The separate regression suite reported 29 passed, 1 warning in 170.65s (0:02:50). The warning concerns the Starlette HTTPX test transport. The TypeScript and Vite production build passed. Alembic reported no pending schema changes.

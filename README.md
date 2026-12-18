@@ -2,7 +2,7 @@
 
 A multi-tenant document review app for accounting practices. Upload synthetic invoices and agreements, follow durable jobs, inspect evidence and ask questions within one authorized workspace. There is no billing integration.
 
-**Review status.** The local Windows run used PostgreSQL 16.2, pgvector 0.6.2 and local Tesseract and RapidOCR recognition. See [evaluation](EVALUATION.md) for the tested scope. No hosted URL is claimed. Paid services are unnecessary for local mode. The Docker, managed hosting and live Google paths require independent verification.
+**Review status.** The local Windows run used PostgreSQL 16.2, pgvector 0.6.2 and local Tesseract and RapidOCR recognition. See [evaluation](EVALUATION.md) for the tested scope. The Docker build was also tested on Render Free with Neon and local OCR. Live Gemini was not tested.
 
 See [deployment steps](DEPLOY.md) for the Neon and Render demo.
 
