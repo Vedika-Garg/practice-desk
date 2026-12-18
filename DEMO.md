@@ -1,6 +1,6 @@
 # Reviewer walkthrough
 
-Use a fresh seed from README. Use synthetic examples only. Keep the private credentials outside this repository. If the first three folders are already indexed, use a new workspace for demonstrations requiring a fresh upload. Use two browser profiles or a normal and private window so cookies remain separate.
+On Render use the private reviewer logins. For local testing use a fresh seed from README. Use synthetic examples only. Keep the private credentials outside this repository. If the four fixture folders are already indexed, use a new workspace for demonstrations requiring a fresh upload. Use two browser profiles or a normal and private window so cookies remain separate.
 
 ## 1. Extraction and review
 
@@ -19,7 +19,7 @@ Use a fresh seed from README. Use synthetic examples only. Keep the private cred
 ## 3. Processing, deduplication and recovery
 
 1. Start in a workspace with a Ready invoice. Ask for its total and keep the answer visible.
-2. Select Simulate one temporary failure and upload a new scan. Ask the original question while the new file waits. Observe the temporary failure and automatic retry. The switch applies only to new content.
+2. Locally with DEMO_FAILURE=1, select Simulate one temporary failure and upload a new scan. On Render the switch is hidden. Upload normally and use the local test report for retry evidence. Ask the original question while the new file waits. In the local demo observe the temporary failure and automatic retry. The switch applies only to new content.
 3. When the file becomes Ready, select it as the search scope. Ask for its printed total. Upload the same bytes again and verify Already uploaded, one document ID and no extra result.
 4. Upload the damaged PDF and a valid new file. The damaged PDF fails extraction. Retry demonstrates that permanent damage remains permanent. Verify the valid file can progress independently.
 
@@ -34,5 +34,5 @@ Use a fresh seed from README. Use synthetic examples only. Keep the private cred
 
 1. In profile one, sign in as owner and ask “Who supplied our steel?” in the venue workspace. Copy a document page URL from the browser image's context menu.
 2. In profile two sign in as accountant. Ask the same question in the transit workspace. Compare sellers and open each bill. The venue workspace is absent. Open the copied venue URL in this second session and verify 404.
-3. Sign out of profile two and sign in as the independent owner. Open the same URL and verify 404. Start a new upload in the independent workspace with the transient switch on.
+3. Sign out of profile two and sign in as the independent owner. Open the same URL and verify 404. Start a new upload in the independent workspace with the transient switch on only if enabled locally.
 4. While that file is processing, query the Ready venue bill in profile one. Confirm that the independent file never appears there. Finally sign in as the client user and verify only one workspace, upload and chat access, and no management controls.

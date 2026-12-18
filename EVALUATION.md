@@ -1,6 +1,65 @@
 # Practice Desk QA
 
-## Live verification on 18 December 2026
+## Release verification on 18 December 2026
+
+[Render Free, Singapore](https://practice-desk-o98t.onrender.com) deployed 9e5e86b5ea65421715ece7fa5084e33f25b5d2ac. Local OCR and search were enabled. The older results below are historical.
+
+### Security and release checks
+
+| Check | Expected | Observed | Pass/fail |
+|---|---|---|---|
+| Hosted anonymous session and new signup | Denied session, signup has no memberships | 401 and empty firms | PASS |
+| Session cookie | Secure, HttpOnly, SameSite | Secure, HttpOnly, Lax on four accounts | PASS |
+| Direct access to workspace, list, job, original, page, JSON and chat | Owner allowed, unassigned accountant, sibling client and other firm denied | Owner 7/7 HTTP 200, restricted accounts 21/21 HTTP 404 | PASS |
+| Hosted failure simulation | Hidden and rejected | Session flag false and owner injection HTTP 403, frontend build and conditional rendering reviewed | PASS |
+| Duplicate upload during other work | Same ID and accessible prior evidence | Same ID, duplicate true, steel query miss then hit | PASS |
+| Dependency checks | No known issues returned | npm audit, pip-audit on direct pins and local environment clean after local pip and setuptools updates. pip check passed | PASS |
+| Secrets | No embedded credentials | Reachable history and working files checked for known demo passwords, token and private key patterns. Matches were empty configuration, generators, type declarations and environment references | PASS |
+| Fixture literals | No matches in application code | 44 files, 1,025 patterns, zero matches | PASS |
+| Regression tests | No failures | 30 passed with one Starlette test transport deprecation warning | PASS |
+
+The security checks cover the listed routes and patterns. They exclude a full penetration test, OS package audit and hosted image dependency inventory. The local virtual environment used pip 26.3.1 and setuptools 84.2.1 for the final audit.
+
+### Live fixture run
+
+Fresh account, four separate client workspaces, HTTP uploads and downloads, no reuse of prior document IDs. See the first hosted procedure below for field order.
+
+| Check | Expected | Observed | Pass/fail |
+|---|---|---|---|
+| E1 Steel (ID, pages, rows, net, IGST, total, mismatch) | NST-441, 2, 30, 95260.00, 17146.80, 112406.80, False | NST-441, 2, 30, 95260.00, 17146.80, 112406.80, False | PASS |
+| E2 Timber (printed, computed, difference, warning, OCR pages, note pages) | CT-205, 2, 24, 232036.00, 41766.48, 273877.48, 273802.48, 75.00, True, 2, 2 | CT-205, 2, 24, 232036.00, 41766.48, 273877.48, 273802.48, 75.00, True, 2, 2 | PASS |
+| E3 Footwear | DS-119, 1, 14, 432575.02, Dockstep Industrial Footwear, Lockstep Footwear Works | DS-119, 1, 14, 432575.02, Dockstep Industrial Footwear, Lockstep Footwear Works | PASS |
+| E4 Distributor | RM-071, 2, 27, 102288.30, Rivetlane Metals Distribution, Arcbeam Rolling Works | RM-071, 2, 27, 102288.30, Rivetlane Metals Distribution, Arcbeam Rolling Works | PASS |
+| E5 Credit | credit_note, CN-RM-071, RM-071, 12, -2102.76 | credit_note, CN-RM-071, RM-071, 12, -2102.76 | PASS |
+| E6 Registration | Arcbeam Rolling Works, 05DEMOX0105A1ZX, Manufacturer copy - not the seller | Arcbeam Rolling Works, 05DEMOX0105A1ZX, Manufacturer copy - not the seller | PASS |
+| E7 Register | 7, 173, {'B2B': 119, 'AMEND': 20, 'CREDIT': 21, 'B2C': 13}, 636798.00, 114623.64, 751421.64 | 7, 173, {'B2B': 119, 'CREDIT': 21, 'AMEND': 20, 'B2C': 13}, 636798.00, 114623.64, 751421.64 | PASS |
+| E8 Notice (table sizes incl headers, deadline, p2 note) | [(15, 5), (17, 5)], None, Logger export missing - ask depot | [(15, 5), (17, 5)], None, Logger export missing - ask depot | PASS |
+| E9 Agreement pages, full sections | 24, 24 | 24, 24 | PASS |
+| E10 Mixed (methods, rows, exact full rows, note, strike review) | True, True, 14, 14, True, True | True, True, 14, 14, True, True | PASS |
+| E11 Handling | JT-2026-014, 11590.00, 300.00, 11890.00, False | JT-2026-014, 11590.00, 300.00, 11890.00, False | PASS |
+| E12 Scan (difference, mismatch, ink, localized review) | QP-2026-031, 3, 3240.00, 3250.00, 10.00, True, Recheck freight, True | QP-2026-031, 3, 3240.00, 3250.00, 10.00, True, Recheck freight, True | PASS |
+| E13 Rotated (ID, pages, degrees, page subtotal, total, warning) | CT-205, 1, 270, 139876.00, None, True | CT-205, 1, 270, 139876.00, None, True | PASS |
+| E14 Damaged (size, status, stage, message, other jobs) | 59, Failed, extraction, Truncated PDF: end marker missing, True | 59, Failed, extraction, Truncated PDF: end marker missing, True | PASS |
+| E15 Standalone first page PNG | [1, 'CT-205', 16, '139876.00', None, True] | [1, 'CT-205', 16, '139876.00', None, True] | PASS |
+| Q1 Who supplied our steel stock, timber and safety shoes? | Northforge Steelworks, Cedarline Timber Company, Dockstep Industrial Footwear | Seller (steel) — Northforge Steelworks / Seller (timber) — Cedarline Timber Company / Seller (safety) — Dockstep Industrial Footwear (steel p1, steel p2, timber p1, timber p2, safety p1) | PASS |
+| Q2 What GSTIN is listed for the timber supplier? | 05DEMOX0205T1ZX | Seller (timber) — Cedarline Timber Company · GSTIN 05DEMOX0205T1ZX (timber p1, timber p2) | PASS |
+| Q3 What is Lockstep Footwear Works' GSTIN? | Not found in the indexed documents | Not found in the indexed documents (no citations) | PASS |
+| Q4 What is Arcbeam's GSTIN? | Not found in the indexed documents | Not found in the indexed documents (no citations) | PASS |
+| Q5 Who supplied our steel, who manufactured it, and what is the manufacturer's GSTIN? | Rivetlane supplies, Arcbeam manufactures, registration 05DEMOX0105A1ZX | Seller (steel) — Rivetlane Metals Distribution / Manufacturer — Arcbeam Rolling Works / Registrant — Arcbeam Rolling Works · GSTIN 05DEMOX0105A1ZX (steel p1, steel p2, manufacturer p1) | PASS |
+| Q6 What GSTIN does Mallowleaf Events use? | Multiple cited IDs including 05DEMOX0830D1ZX and 05DEMOX0837D1ZX | Multiple GSTINs appear in the register. / 05DEMOX0858D1ZX / 05DEMOX0879D1ZX / 05DEMOX0844D1ZX / 05DEMOX0837D1ZX / 05DEMOX0865D1ZX / 05DEMOX0851D1ZX / 05DEMOX0830D1ZX / 05DEMOX0872D1ZX (GST p4, GST p6, GST p2, GST p1, GST p5, GST p3) | PASS |
+| Q7 What is the claim deadline for a delayed temperature-controlled shipment? | Schedule C p13, 14 calendar days after scheduled delivery overrides p1 (30 days) | Applicable exception. The parties agree that for a delayed temperature-controlled shipment, a remedy request must be received within 14 calendar days after the scheduled delivery date / The notice does not specify a filing deadline. / The cited exception overrides this general rule. The parties agree that standard-delay remedy requests must be received within 30 calendar days after scheduled delivery (cold p1, vendor p13, vendor p1) | PASS |
+| Q8 Does the service notice state a different deadline? | No deadline in notice, agreement governs, cite both | The notice does not specify a filing deadline. / Applicable exception. The parties agree that for a delayed temperature-controlled shipment, a remedy request must be received within 14 calendar days after the scheduled delivery date / The cited exception overrides this general rule. The parties agree that standard-delay remedy requests must be received within 30 calendar days after scheduled delivery (cold p1, vendor p13, vendor p1) | PASS |
+| Q9 What is the penalty interest rate for late payment? | Not found in the indexed documents | Not found in the indexed documents (no citations) | PASS |
+| Citation images | All distinct references resolve | 17 of 17 returned an image from the cited document | PASS |
+| Merged quantity and unit | Every timber row has both values | PDF 24/24, PNG 16/16, rotated JPEG 16/16. Recovered cells read 5 EA. Five affected older copies reprocessed to Ready with zero missing quantities | PASS |
+| Two new PDFs outside the pack | Different sellers and invoice IDs, USD 13 + 15 + 1.50 shipping | QA-90217 Willow Grove Stationery and QA-90343 River Bend Supplies, each dated 2026-09-17, subtotal 28.00, total 29.50, no warnings | PASS |
+| Same filename and cache | Duplicate bytes reuse ID, different bytes create distinct IDs, only Ready documents visible | Both duplicates reused IDs. Two distinct documents named purchase.pdf. Miss then hit with one seller, hit with one during Processing, miss with both after publication | PASS |
+
+**24/24 fixture and question checks passed.** Fourteen files reached Ready, one failed as expected. The highest observed worker stage reading was 377 MiB of 512 MiB. This is a limited demo workload. Crash injection, partial transaction visibility and 20-file fairness were tested locally in the 36/36 run below.
+
+The quantity fix uses neighbouring rows to locate a repeated unit and rereads pixels to its left when the OCR token merges a digit and letters. It preserves the first reading and avoids deriving quantity from price. The next improvement is to measure cell-level precision and abstention across more unseen scans with skew, faded ink and multi-digit quantities.
+
+## Earlier live verification on 18 December 2026
 
 Render Free, Singapore, commit 6195474704820722516d2d52124b66dab8e16a87, Neon PostgreSQL 16 with pgvector, local OCR and retrieval. Gemini was disabled. This is a functional test on the free instance, not a production capacity guarantee.
 
@@ -69,7 +128,7 @@ The baseline passed 26 of 36 checks. The final table uses a fresh local PostgreS
 - Q3, Q5 and Q6 exposed role confusion and false matches on filler words. Named GSTIN lookups require party evidence. Manufacturer lookups suppress unrelated seller IDs. Register answers expose distinct matches with citations.
 - R13 exposed missing table and payment labels. The parser recognizes units, unit cost and balance due. The test generates a PDF with different headings, currency, shipping and row layout.
 
-### Results
+### Results repeated on 18 December at 9e5e86b
 
 Amounts are decimal currency units. For E1–E4 the first fields are invoice ID, page count and item count. E2 also checks net, tax, printed amount, calculated amount, difference and warning. E10 checks PDF text on page one and OCR on page two. Citation links were resolved through the API and matched to scoped, stored passages. Q7 and Q8 show shortened answer excerpts. R8–R10 check original, image, export, citation page, history, job status, listing and a mismatched workspace path. R10 also attempts upload.
 
@@ -89,12 +148,12 @@ Amounts are decimal currency units. For E1–E4 the first fields are invoice ID,
 | E12 Scan (difference, mismatch, ink, localized review) | QP-2026-031, 3, 3240.00, 3250.00, 10.00, True, Recheck freight, True | QP-2026-031, 3, 3240.00, 3250.00, 10.00, True, Recheck freight, True | PASS |
 | E13 Rotated (ID, pages, degrees, page subtotal, total, warning) | CT-205, 1, 270, 139876.00, None, True | CT-205, 1, 270, 139876.00, None, True | PASS |
 | E14 Damaged (size, status, stage, message, other jobs) | 59, Failed, extraction, Truncated PDF: end marker missing, True | 59, Failed, extraction, Truncated PDF: end marker missing, True | PASS |
-| Q1 Who supplied our steel stock, timber and safety shoes? | Northforge Steelworks, Cedarline Timber Company, Dockstep Industrial Footwear | Seller (steel) — Northforge Steelworks / Seller (timber) — Cedarline Timber Company / Seller (safety) — Dockstep Industrial Footwear (steel p1, timber p1, timber p2, safety p1) | PASS |
+| Q1 Who supplied our steel stock, timber and safety shoes? | Northforge Steelworks, Cedarline Timber Company, Dockstep Industrial Footwear | Seller (steel) — Northforge Steelworks / Seller (timber) — Cedarline Timber Company / Seller (safety) — Dockstep Industrial Footwear (steel p1, steel p2, timber p1, timber p2, safety p1) | PASS |
 | Q2 What GSTIN is listed for the timber supplier? | 05DEMOX0205T1ZX | Seller (timber) — Cedarline Timber Company · GSTIN 05DEMOX0205T1ZX (timber p1, timber p2) | PASS |
 | Q3 What is Lockstep Footwear Works' GSTIN? | Not found in the indexed documents | Not found in the indexed documents (no citations) | PASS |
 | Q4 What is Arcbeam's GSTIN? | Not found in the indexed documents | Not found in the indexed documents (no citations) | PASS |
 | Q5 Who supplied our steel, who manufactured it, and what is the manufacturer's GSTIN? | Rivetlane supplies, Arcbeam manufactures, registration 05DEMOX0105A1ZX | Seller (steel) — Rivetlane Metals Distribution / Manufacturer — Arcbeam Rolling Works / Registrant — Arcbeam Rolling Works · GSTIN 05DEMOX0105A1ZX (steel p1, steel p2, manufacturer p1) | PASS |
-| Q6 What GSTIN does Mallowleaf Events use? | Multiple cited IDs including 05DEMOX0830D1ZX and 05DEMOX0837D1ZX | Multiple GSTINs appear in the register. / 05DEMOX0872D1ZX / 05DEMOX0858D1ZX / 05DEMOX0865D1ZX / 05DEMOX0851D1ZX / 05DEMOX0830D1ZX / 05DEMOX0844D1ZX / 05DEMOX0879D1ZX / 05DEMOX0837D1ZX (GST p6, GST p4, GST p5, GST p3, GST p1, GST p2) | PASS |
+| Q6 What GSTIN does Mallowleaf Events use? | Multiple cited IDs including 05DEMOX0830D1ZX and 05DEMOX0837D1ZX | Multiple GSTINs appear in the register. / 05DEMOX0858D1ZX / 05DEMOX0865D1ZX / 05DEMOX0844D1ZX / 05DEMOX0872D1ZX / 05DEMOX0851D1ZX / 05DEMOX0837D1ZX / 05DEMOX0830D1ZX / 05DEMOX0879D1ZX (GST p4, GST p5, GST p2, GST p6, GST p3, GST p1) | PASS |
 | Q7 What is the claim deadline for a delayed temperature-controlled shipment? | Schedule C p13, 14 calendar days after scheduled delivery overrides p1 (30 days) | Applicable exception. The parties agree that for a delayed temperature-controlled shipment, a remedy request must be received within 14 calendar days after the scheduled delivery date / The notice does not specify a filing deadline. / The cited exception overrides this general rule. The parties agree that standard-delay remedy requests must be received within 30 calendar days after scheduled delivery (cold p1, vendor p13, vendor p1) | PASS |
 | Q8 Does the service notice state a different deadline? | No deadline in notice, agreement governs, cite both | The notice does not specify a filing deadline. / Applicable exception. The parties agree that for a delayed temperature-controlled shipment, a remedy request must be received within 14 calendar days after the scheduled delivery date / The cited exception overrides this general rule. The parties agree that standard-delay remedy requests must be received within 30 calendar days after scheduled delivery (cold p1, vendor p13, vendor p1) | PASS |
 | Q9 What is the penalty interest rate for late payment? | Not found in the indexed documents | Not found in the indexed documents (no citations) | PASS |
@@ -108,7 +167,7 @@ Amounts are decimal currency units. For E1–E4 the first fields are invoice ID,
 | R8 Unassigned accountant | All scoped routes deny | Visible firms 1, HTTP [404, 404, 404, 404, 404, 404, 404, 404] | PASS |
 | R9 Other firm | All scoped routes deny | Visible firms 1, HTTP [404, 404, 404, 404, 404, 404, 404, 404] | PASS |
 | R10 Sibling client | Read and upload denied | Visible firms 1, HTTP [404, 404, 404, 404, 404, 404, 404, 404, 404] | PASS |
-| R11 20 scans ahead | B can query and finish before A drains | B query succeeded, started within 4.5s of poll, A outstanding at B start 20, at B Ready 20 | PASS |
+| R11 20 scans ahead | B can query and finish before A drains | B query succeeded, started within 3.5s of poll, A outstanding at B start 20, at B Ready 19 | PASS |
 | R12 Signup | No existing firm or data | Visible firms 0, HTTP [404, 404, 404, 404, 404, 404, 404, 404] | PASS |
 | R13 Unseen layout | UQ-81276, Meadow Supply Ltd, 2026-11-07, USD, 22 + 1.25 = 23.25, two rows | ['UQ-81276', 'Meadow Supply Ltd', '2026-11-07', 'USD', '22.00', '1.25', '23.25', 2] | PASS |
 
