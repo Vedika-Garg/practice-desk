@@ -342,6 +342,36 @@ def build_answer(db, scope, q, items, ai):
                 answers.append(x["passage"])
                 add(x)
         return result()
+    # Charge labels often omit "fee" or "charge". Only cite the individual
+    # source field, never substitute an aggregate or a different line.
+    charge_words = {"charge", "charges", "fee", "fees", "cost", "costs"}
+    labels = {"shipping", "handling", "delivery", "freight", "carriage", "discount"}
+    if direct & labels and not words & {"seller", "manufacturer", "gstin", "buyer"}:
+        focus = direct - charge_words - {
+            "amount", "much", "invoice", "bill", "paid", "charged", "total", "price",
+        }
+        for row in supporting(db, scope, {x["document_id"] for x in items}):
+            fields = row["fields"]
+            identifiers = tokens((fields["invoice_number"] or "") + " " + (fields["vendor"] or ""))
+            for path in fields["evidence"]:
+                if not path.startswith("other_charges."):
+                    continue
+                ref = verified_fact(db, scope, row, path)
+                if not ref:
+                    continue
+                line = tokens(ref["passage"])
+                if line & labels & direct and focus.issubset(line | identifiers):
+                    answers.append(row["filename"] + " — " + ref["passage"])
+                    add(ref)
+        if answers or direct & charge_words:
+            return result()
+    if direct in ({"invoice", "number"}, {"invoice", "id"}, {"invoice", "no"}):
+        for row in supporting(db, scope, {x["document_id"] for x in items}):
+            ref = verified_fact(db, scope, row, "invoice_number")
+            if ref and row["fields"]["invoice_number"]:
+                answers.append(row["filename"] + " — " + ref["passage"])
+                add(ref)
+        return result()
     if (
         "total" in direct or "subtotal" in direct or "amount due" in q.lower()
     ) and not direct & {"supplier", "manufacturer", "seller", "gstin"}:

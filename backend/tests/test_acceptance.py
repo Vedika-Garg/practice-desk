@@ -165,3 +165,30 @@ def test_quota(account):
         u.post(path + "/documents", files={"files": ("extra", b"%PDF-50")}).status_code
         == 422
     )
+
+
+def test_individual_charge_evidence(account, db):
+    import pymupdf
+
+    user = account("charges")
+    path, _ = workspace(user)
+    with pymupdf.open() as pdf:
+        page = pdf.new_page()
+        for i, line_text in enumerate([
+            "INVOICE #ZX-860", "Vendor: Coast Paper", "Currency: USD",
+            "Item   Units   Unit cost   Extended price", "Folders  2  5.00  10.00",
+            "Subtotal 10.00", "Handling 2.30", "Shipping 4.70", "Balance due 17.00",
+        ]):
+            page.insert_text((40, 60 + 26 * i), line_text)
+        upload(user, path, pdf.tobytes())
+    finish(db)
+    for question, value in [
+        ("What is the shipping charge?", "4.70"),
+        ("How much was shipping?", "4.70"),
+        ("Handling fees", "2.30"),
+        ("What is the invoice number?", "ZX-860"),
+    ]:
+        result = ask(user, path, question)
+        assert value in result["answer"], result
+        assert len(result["citations"]) == 1
+    assert ask(user, path, "Delivery charge?")["answer"] == NOT_FOUND
