@@ -139,6 +139,91 @@ def ink_note(image):
                 )
 
 
+def split_quantity(words, gray, api):
+    """Reread a merged quantity/unit only where neighbouring rows establish the column."""
+    import cv2
+    import numpy as np
+    import tesserocr as tess
+
+    table = list(rows(words))
+    units = []
+    for row in table:
+        for qty, unit, price in zip(row, row[1:], row[2:]):
+            if (
+                qty[4].isdigit()
+                and re.fullmatch(r"[A-Za-z]{1,6}", unit[4])
+                and re.fullmatch(r"[\d,]+\.\d+", price[4])
+            ):
+                units.append((qty[0], unit[4]))
+    corrected = {}
+    for row in table:
+        for token, price in zip(row, row[1:]):
+            x, y, r, b, label, confidence = token
+            if not label.isalpha() or not re.fullmatch(r"[\d,]+\.\d+", price[4]):
+                continue
+            matches = [
+                unit
+                for col, unit in units
+                if abs(col - x) < 0.006
+                and label.endswith(unit)
+                and len(label) > len(unit)
+            ]
+            if len(matches) < 2 or len(set(matches)) != 1:
+                continue
+            h, w = gray.shape
+            cell = gray[round(y * h) : round(b * h), round(x * w) : round(r * w)]
+            if not cell.size:
+                continue
+            # Find the largest actual gap between glyphs rather than assuming
+            # a character width or deriving missing values from money fields.
+            _, bw = cv2.threshold(cell, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+            columns = np.flatnonzero(bw.any(axis=0))
+            if len(columns) < 2:
+                continue
+            gaps = np.diff(columns)
+            idx = int(gaps.argmax())
+            if gaps[idx] < max(2, 0.15 * cell.shape[0]):
+                continue
+            cut = int((columns[idx] + columns[idx + 1] + 1) // 2)
+            api.SetPageSegMode(tess.PSM.SINGLE_WORD)
+            api.SetVariable("tessedit_char_whitelist", "0123456789")
+            readings = []
+            padded = gray[
+                max(0, round(y * h) - 2) : round(b * h) + 2,
+                max(0, round(x * w) - 2) : round(x * w) + cut,
+            ]
+            for im in (cell[:, :cut], 255 - bw[:, :cut], padded):
+                patch = cv2.copyMakeBorder(
+                    im, 4, 4, 4, 4, cv2.BORDER_CONSTANT, value=255
+                )
+                api.SetImage(
+                    Image.fromarray(
+                        cv2.resize(
+                            patch, None, fx=5, fy=5, interpolation=cv2.INTER_CUBIC
+                        )
+                    )
+                )
+                readings.append((api.GetUTF8Text().strip(), api.MeanTextConf()))
+            digits, score = max(readings, key=lambda a: a[1])
+            if (
+                digits.isdigit()
+                and score >= 75
+                and all(not d or d == digits for d, _ in readings)
+            ):
+                corrected[token] = (
+                    x,
+                    y,
+                    r,
+                    b,
+                    digits + " " + matches[0],
+                    min(score, confidence),
+                )
+    api.SetVariable("tessedit_char_whitelist", "")
+    return [corrected.get(word, word) for word in words], {
+        value[:4]: key[4] for key, value in corrected.items()
+    }
+
+
 def scanned(image, native=None):
     import cv2
     import numpy as np
@@ -251,11 +336,15 @@ def scanned(image, native=None):
             title = api.GetUTF8Text().strip()
             if title and api.MeanTextConf() > 60:
                 words.append((0, 0, 1, top / gray.shape[0], title, api.MeanTextConf()))
+        words, merged = split_quantity(words, gray, api)
     found = layout(words, "ocr", back)
+    originals = {tuple(back(k)): value for k, value in merged.items()}
     del gray, it, api, detector
     rgb = np.asarray(original)
     for l in found:
         for word in l["words"]:
+            if tuple(word["bbox"]) in originals:
+                word["first_pass"] = originals[tuple(word["bbox"])]
             if word["text"] in raw:
                 word["first_pass"] = raw[word["text"]]
         x, y, r, b = [max(0, int(z * q)) for z, q in zip(l["bbox"], original.size * 2)]

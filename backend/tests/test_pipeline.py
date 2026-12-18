@@ -215,6 +215,12 @@ def test_fixture_invoices(pattern, count, total, diff):
         [diff] if diff else []
     )
     assert result["evidence"]["total"]["page"] >= 1
+    if pattern.startswith("02_timber"):
+        assert len(result["line_items"]) == 24
+        for i in (14, 23):
+            row = result["line_items"][i]
+            assert (row["quantity"], row["unit"]) == ("5", "EA")
+            assert result["evidence"][f"line_items.{i}.quantity"]["page"] in (1, 2)
     if pattern.startswith("02_credit"):
         assert result["referenced_document"] == "RM-071"
     if pattern.startswith("03_scanned"):
@@ -275,3 +281,16 @@ def test_meridian(account, db):
     assert after["cache"] == "miss" and "05DEMOX0105A1ZX" in after["answer"]
     assert {bill, reg} == {x["document_id"] for x in after["citations"]}
     assert "05DEMOX0105A1ZX" not in ask(owner, path, q, bill)["answer"]
+
+
+def test_simulation_flag_matches_server(account, monkeypatch):
+    client = account("owner")
+    monkeypatch.setenv("DEMO_FAILURE", "0")
+    assert client.get("/api/me").json()["demo_failure"] is False
+    path, _ = workspace(client)
+    denied = client.post(
+        path + "/documents?inject=true", files={"files": ("sample.pdf", b"%PDF-sample")}
+    )
+    assert denied.status_code == 403
+    monkeypatch.setenv("DEMO_FAILURE", "1")
+    assert client.get("/api/me").json()["demo_failure"] is True

@@ -6,7 +6,7 @@ import Desk from "./Desk";
 
 type Client = { id: string; name: string };
 type Firm = Client & { role: string };
-type Profile = { email: string; firms: Firm[] };
+type Profile = { demo_failure: boolean; email: string; firms: Firm[] };
 type Member = { id: string; email: string; role: string; clients: string[] };
 
 async function api<T>(
@@ -152,7 +152,7 @@ function App() {
                 </select>
               </label>
             )}
-            {firm && <Practice key={firm.id} firm={firm} />}
+            {firm && <Practice key={firm.id} firm={firm} allowSimulation={profile.demo_failure} />}
             <details open={!firm}>
               <summary className="cursor-pointer font-medium text-teal-800 mb-4">
                 Create or join a practice
@@ -205,7 +205,7 @@ function App() {
   );
 }
 
-function Practice({ firm }: { firm: Firm }) {
+function Practice({ firm, allowSimulation }: { firm: Firm; allowSimulation: boolean }) {
   const path = "/firms/" + firm.id;
   const manager = ["owner", "admin"].includes(firm.role);
   const [clients, setClients] = useState<Client[]>([]);
@@ -277,6 +277,7 @@ function Practice({ firm }: { firm: Firm }) {
       </section>
       {current && (
         <Desk
+          allowSimulation={allowSimulation}
           key={current.id}
           root={path + "/clients/" + current.id}
           name={current.name}

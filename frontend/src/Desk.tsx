@@ -307,10 +307,12 @@ function Viewer({
 }
 
 export default function Desk({
+  allowSimulation,
   root,
   name,
   role,
 }: {
+  allowSimulation: boolean;
   root: string;
   name: string;
   role: string;
@@ -441,7 +443,7 @@ export default function Desk({
               }}
             />
           </label>
-          {["owner", "admin"].includes(role) && (
+          {allowSimulation && ["owner", "admin"].includes(role) && (
             <label className="flex items-center text-xs mt-3 text-slate-600">
               <input
                 className="w-auto"

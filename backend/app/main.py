@@ -157,6 +157,7 @@ def me(user: SignedIn, db: DB):
     )
     return {
         "email": user.email,
+        "demo_failure": os.getenv("DEMO_FAILURE") == "1",
         "firms": [{"id": f.id, "name": f.name, "role": r} for f, r in rows],
     }
 

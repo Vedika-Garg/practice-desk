@@ -76,6 +76,8 @@ def test_alternate_images(account, db):
     for pattern in ("timber*png", "timber*jpg"):
         keys.add(upload(owner, path, source(pattern))["id"])
         result = finish(db)
+        assert result["line_items"][14]["quantity"] == "5"
+        assert result["line_items"][14]["unit"] == "EA"
         assert result["pages"][0]["page_subtotal"] == "139876.00"
         assert result["total"] is None and len(result["line_items"]) == 16
         assert any(w["code"] == "missing_total" for w in result["warnings"])
