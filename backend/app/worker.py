@@ -50,7 +50,7 @@ def claim(db):
             text(f"""UPDATE documents SET generation=generation+1,status='Processing',
         lease_until=now()+interval '120 seconds',heartbeat=now(),attempts=attempts+1,error=NULL
         WHERE id=(SELECT d.id FROM documents d WHERE d.firm_id=:firm AND {due}
-        ORDER BY d.due,d.created_at,d.id FOR UPDATE SKIP LOCKED LIMIT 1)
+        ORDER BY (d.stage='indexing') DESC,d.due,d.created_at,d.id FOR UPDATE SKIP LOCKED LIMIT 1)
         RETURNING id,firm_id,client_id,generation,attempts,stage,inject,mime"""),
             dict(firm=firm),
         )

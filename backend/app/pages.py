@@ -323,6 +323,63 @@ def scanned(image, native=None):
     return found, flags, angle, skew
 
 
+def digital_tables(page):
+    """Group consecutive aligned text runs without rasterizing selectable PDFs."""
+    w, h = page.rect.width, page.rect.height
+    tables = []
+    group = []
+
+    def flush():
+        if len(group) < 3:
+            return
+        cells = [cell for row in group for cell in row]
+        tables.append(
+            dict(
+                rows=[[cell[4] for cell in row] for row in group],
+                bbox=[
+                    min(c[0] for c in cells),
+                    min(c[1] for c in cells),
+                    max(c[2] for c in cells),
+                    max(c[3] for c in cells),
+                ],
+            )
+        )
+
+    runs = []
+    for block in page.get_text(
+        "dict", flags=fitz.TEXTFLAGS_DICT & ~fitz.TEXT_PRESERVE_IMAGES
+    )["blocks"]:
+        for run in block.get("lines", []):
+            if abs(run["dir"][1]) > 0.015:
+                continue
+            x, y, r, b = run["bbox"]
+            value = "".join(span["text"] for span in run["spans"]).strip()
+            if value:
+                runs.append((x / w, y / h, r / w, b / h, value))
+    for row in rows(runs):
+        if group and (
+            len(row) != len(group[0])
+            or any(
+                abs(a[0] - b[0]) > 0.008 and abs(a[2] - b[2]) > 0.008
+                for a, b in zip(group[0], row)
+            )
+            or row[0][1] - group[-1][0][3] > 3 * (row[0][3] - row[0][1])
+        ):
+            flush()
+            group = []
+        if len(row) >= 2:
+            group.append(row)
+    flush()
+    if not tables:
+        # Geometric fallback for ruled grids. Layout inference loads a
+        # separate neural model per page and is unsuitable on small hosts.
+        for t in page.find_tables(use_layout=False).tables:
+            tables.append(
+                dict(rows=t.extract(), bbox=[v / z for v, z in zip(t.bbox, (w, h) * 2)])
+            )
+    return tables
+
+
 def read_pages(data, mime):
     pages = []
 
@@ -374,18 +431,7 @@ def read_pages(data, mime):
                 ):
                     append(lines)
                     if not page.rotation and page.get_drawings():
-                        pages[-1]["tables"] = [
-                            dict(
-                                rows=t.extract(),
-                                bbox=[
-                                    v / z
-                                    for v, z in zip(
-                                        t.bbox, (page.rect.width, page.rect.height) * 2
-                                    )
-                                ],
-                            )
-                            for t in page.find_tables().tables
-                        ]
+                        pages[-1]["tables"] = digital_tables(page)
                 else:
                     factor = min(3, 2300 / max(page.rect.width, page.rect.height))
                     pix = page.get_pixmap(
